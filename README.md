@@ -25,51 +25,98 @@ medication, or establish that environmental readings caused symptoms.
 Use the Evidence API inside `mysql_backend/` as the documented entry point.
 The similarly named root file is not used by these instructions.
 
-## Data Flow Diagram
+## How the System Works
 
-```mermaid
-flowchart TD
-    CSV["Environmental CSV data"]
-    TRAIN["ML notebook: train and evaluate"]
-    MODEL["Saved anomaly model"]
-    IMPORT["Environmental import / generation scripts"]
-    DB[("MySQL database")]
-
-    USER["Crew member"]
-    UI["React interface"]
-    ENV["Environment API · port 8000"]
-    EVID["Evidence API · port 8001"]
-    ENGINE["Python rule engine"]
-    REPORT["Structured evidence report"]
-    REVIEW["Human reviewer"]
-
-    CSV -->|"Training data"| TRAIN
-    TRAIN -->|"Export model and threshold"| MODEL
-    CSV -->|"Readings to process"| IMPORT
-    MODEL -->|"Score readings"| IMPORT
-    IMPORT -->|"Measurements, scores and flags"| DB
-
-    USER -->|"Check-in answers"| UI
-    UI -->|"Submit check-in"| ENV
-    ENV -->|"Store check-in"| DB
-    DB -->|"Environmental and check-in records"| ENV
-    ENV -->|"Dashboard data"| UI
-
-    UI -->|"Request evidence review"| EVID
-    DB -->|"Check-in, symptoms and environmental context"| EVID
-    EVID -->|"Convert records into rule input"| ENGINE
-    ENGINE -->|"Evidence, missing fields and review status"| REPORT
-    REPORT -->|"Return result"| EVID
-    EVID -->|"JSON response"| UI
-    UI -->|"Display evidence"| REVIEW
+```text
+User Opens HabitatPulse
+        ↓
+Choose Interface
+        │
+        ├──────────────────────────────────┐
+        ↓                                  ↓
+   Crew Interface                    Ground Interface
+        ↓                                  ↓
+Record Crew Check-In                 Review Available
+        ↓                            Records and Evidence
+Enter Wellbeing, Symptoms,                 ↑
+Sleep and Other Observations               │
+        ↓                                  │
+Submit Through Environment API             │
+        ↓                                  │
+Store Check-In in MySQL                     │
+        │                                  │
+        └──────────────┐                   │
+                       ↓                   │
+              Request Evidence Review      │
+                       ↓                   │
+                  Evidence API             │
+                       ↓                   │
+              Read Stored Check-In,        │
+              Symptoms and Nearby          │
+              Environmental Records        │
+                       ↓                   │
+              Convert to Rule Input        │
+                       ↓                   │
+              Python Rule Engine           │
+                       ↓                   │
+              Check Missing Information    │
+              and Reported Safety Flags    │
+                       ↓                   │
+              Build Pattern Evidence       │
+              and Context Cards            │
+                       ↓                   │
+              Return Structured Report ────┘
+                       ↓
+              Human Reviews Evidence
 ```
 
-The anomaly model scores environmental readings before they are stored.
-The rule engine uses stored observations and anomaly information to produce
-explainable evidence for human review.
+### Environmental Data Flow
 
-The rule engine does not train the anomaly model. It receives anomaly
-information through its input.
+```text
+Environmental Training Data
+        ↓
+ML Notebook
+        ↓
+Train and Evaluate Anomaly Model
+        ↓
+Save Model and Threshold
+        ↓
+Environmental Import / Generation Scripts
+        ↑
+Historical CSV or Simulated Readings
+        ↓
+Apply Saved Model
+        ↓
+Store Measurements, Anomaly Scores
+and Flags in MySQL
+        ↓
+Environment API
+        ↓
+Display Environmental Dashboard
+```
+
+### Evidence and Review
+
+The rule engine combines reported observations with available
+environmental context. Its report includes:
+
+- Missing or invalid input information.
+- Explicitly reported safety flags.
+- Supporting and conflicting pattern evidence.
+- Environmental context when linkage conditions are satisfied.
+- Suggested human-review workflow actions.
+
+The complete report contains more information than the summary cards.
+An anomaly flag identifies an unusual environmental pattern; it does
+not establish a health cause.
+
+### Data and System Limits
+
+- Historical replay and simulated records must be clearly identified.
+- The anomaly model and rule engine are separate components.
+- Local operation requires the relevant APIs and MySQL to remain available.
+- The prototype does not diagnose conditions, prescribe medication,
+  or replace authorized human review.
 
 ## Quick start: standalone rule engine
 
